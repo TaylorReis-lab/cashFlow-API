@@ -1,5 +1,5 @@
 // ============================================================
-//  FINEXA API — Servidor Principal (MongoDB)
+//  FINEXA API — Servidor Principal
 //  Sistema de Controle Financeiro Profissional
 // ============================================================
 
@@ -8,8 +8,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
-const path = require('path');
-const connectDB = require('./config/db');
+const connectDB = require('./config/database');
 
 const authRoutes = require('./routes/auth.routes');
 const entriesRoutes = require('./routes/entries.routes');
@@ -35,9 +34,8 @@ app.use(morgan('dev'));
 app.get('/api/health', (req, res) => {
   res.json({
     ok: true,
-    service: 'FINEXA API',
+    service: 'Cashflow API',
     version: '2.0.0',
-    database: 'MongoDB',
     status: 'online',
     uptime: Math.floor(process.uptime()) + 's',
     timestamp: new Date().toISOString(),
@@ -70,15 +68,21 @@ app.use((err, req, res, next) => {
   });
 });
 
-// ── Iniciar Servidor ────────────────────────────────────────
-app.listen(PORT, '0.0.0.0', () => {
-  console.log('');
-  console.log('═══════════════════════════════════════════');
-  console.log('   💎  CASHFLOW API — ONLINE (MongoDB)');
-  console.log(`   🌐  http://localhost:${PORT}`);
-  console.log(`   📋  Health: http://localhost:${PORT}/api/health`);
-  console.log('   🔐  Login:  POST /api/auth/login');
-  console.log('   📝  Docs:   Leia o README.md');
-  console.log('═══════════════════════════════════════════');
-  console.log('');
-});
+// ── Exportar para Serverless (Vercel) / Iniciar Local ───────
+if (process.env.VERCEL) {
+  // Em ambiente Serverless (Vercel), exportamos a aplicação
+  module.exports = app;
+} else {
+  // Em ambiente local ou Docker, iniciamos o servidor normalmente
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log('');
+    console.log('═══════════════════════════════════════════');
+    console.log('   💰  Cashflow API v2.0 — ONLINE');
+    console.log(`   🌐  http://localhost:${PORT}`);
+    console.log(`   📋  Health: http://localhost:${PORT}/api/health`);
+    console.log('   🔐  Login:  POST /api/auth/login');
+    console.log('   📝  Docs:   Leia o README.md');
+    console.log('═══════════════════════════════════════════');
+    console.log('');
+  });
+}

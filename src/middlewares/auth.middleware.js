@@ -1,29 +1,43 @@
-// ============================================================
-//  FINEXA API — Middleware de Autenticação
-// ============================================================
-
 const authService = require('../services/auth.service');
 
-exports.requireAuth = (req, res, next) => {
-  const header = req.headers.authorization;
-  
-  if (!header || !header.startsWith('Bearer ')) {
-    return res.status(401).json({
+/**
+ * Middleware para verificar autenticação JWT
+ */
+const authenticateToken = (req, res, next) => {
+  try {
+    // Extrair token do header
+    const authHeader = req.headers['authorization'];
+    const token = authHeader && authHeader.split(' ')[1]; // Bearer TOKEN
+
+    if (!token) {
+      return res.status(401).json({
+        ok: false,
+        error: {
+          message: 'Token de autenticação não fornecido',
+          code: 'NO_TOKEN'
+        }
+      });
+    }
+
+    // Verificar token
+    const decoded = authService.verifyToken(token);
+
+    // Adicionar dados do usuário à requisição
+    req.user = {
+      userId: decoded.userId,
+      username: decoded.username
+    };
+
+    next();
+  } catch (error) {
+    return res.status(403).json({
       ok: false,
-      error: { message: 'Token não fornecido. Faça login em POST /api/auth/login' }
+      error: {
+        message: 'Token inválido ou expirado',
+        code: 'INVALID_TOKEN'
+      }
     });
   }
-
-  const token = header.split(' ')[1];
-  const decoded = authService.verifyToken(token);
-
-  if (!decoded) {
-    return res.status(401).json({
-      ok: false,
-      error: { message: 'Token inválido ou expirado. Faça login novamente.' }
-    });
-  }
-
-  req.user = decoded;
-  next();
 };
+
+module.exports = { authenticateToken };

@@ -1,6 +1,6 @@
-# 🧪 Guia de Testes no Insomnia - FINEXA API
+# 🧪 Guia de Testes no Insomnia - Cashflow API
 
-Este guia contém todos os exemplos de requisições para testar a **FINEXA API** no Insomnia ou Postman.
+Este guia contém todos os exemplos de requisições para testar a **Cashflow API** no Insomnia ou Postman.
 
 ---
 
@@ -41,7 +41,7 @@ GET http://localhost:3000/api/health
 ```json
 {
   "ok": true,
-  "service": "FINEXA API",
+  "service": "Cashflow API",
   "version": "2.0.0",
   "status": "online",
   "uptime": "145s",
@@ -469,4 +469,4 @@ Após testar todas as rotas no Insomnia, você pode:
 
 ---
 
-**FINEXA API v2.0** - Sistema de Controle Financeiro Profissional 💎
+**Cashflow API v2.0** - Sistema de Controle Financeiro Profissional 💰

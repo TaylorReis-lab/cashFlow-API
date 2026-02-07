@@ -1,132 +1,219 @@
-// ============================================================
-//  FINEXA API — Service de Lançamentos Financeiros (MongoDB)
-// ============================================================
+const Entry = require('../models/Entry.model');
 
-const Entry = require('../models/entry.model');
+class EntriesService {
+  /**
+   * Listar todas as entradas do usuário
+   */
+  async getAllEntries(userId, filters = {}) {
+    try {
+      const query = { userId };
 
-exports.list = async (userId, filters) => {
-  const query = { userId };
+      // Filtrar por tipo (income ou expense)
+      if (filters.type && ['income', 'expense'].includes(filters.type)) {
+        query.type = filters.type;
+      }
 
-  if (filters.type && filters.type !== 'all') {
-    query.type = filters.type;
+      const entries = await Entry.find(query)
+        .sort({ date: -1, createdAt: -1 })
+        .lean();
+
+      return entries.map(entry => ({
+        id: entry._id.toString(),
+        description: entry.description,
+        amount: entry.amount,
+        type: entry.type,
+        cardBrand: entry.cardBrand || undefined,
+        date: entry.date,
+        createdAt: entry.createdAt
+      }));
+    } catch (error) {
+      throw error;
+    }
   }
-  if (filters.cardBrand && filters.cardBrand !== 'all') {
-    query.cardBrand = filters.cardBrand;
+
+  /**
+   * Buscar entrada por ID
+   */
+  async getEntryById(userId, entryId) {
+    try {
+      const entry = await Entry.findOne({ _id: entryId, userId });
+      
+      if (!entry) {
+        throw new Error('Entrada não encontrada');
+      }
+
+      return {
+        id: entry._id.toString(),
+        description: entry.description,
+        amount: entry.amount,
+        type: entry.type,
+        cardBrand: entry.cardBrand || undefined,
+        date: entry.date,
+        createdAt: entry.createdAt
+      };
+    } catch (error) {
+      throw error;
+    }
   }
-  if (filters.q) {
-    query.description = { $regex: filters.q, $options: 'i' };
+
+  /**
+   * Criar nova entrada
+   */
+  async createEntry(userId, entryData) {
+    try {
+      const entry = new Entry({
+        userId,
+        description: entryData.description,
+        amount: entryData.amount,
+        type: entryData.type,
+        cardBrand: entryData.cardBrand || null,
+        date: entryData.date || new Date()
+      });
+
+      await entry.save();
+
+      return {
+        id: entry._id.toString(),
+        description: entry.description,
+        amount: entry.amount,
+        type: entry.type,
+        cardBrand: entry.cardBrand || undefined,
+        date: entry.date,
+        createdAt: entry.createdAt
+      };
+    } catch (error) {
+      throw error;
+    }
   }
-  if (filters.from || filters.to) {
-    query.createdAt = {};
-    if (filters.from) query.createdAt.$gte = new Date(filters.from);
-    if (filters.to) query.createdAt.$lte = new Date(filters.to);
+
+  /**
+   * Deletar entrada
+   */
+  async deleteEntry(userId, entryId) {
+    try {
+      const result = await Entry.deleteOne({ _id: entryId, userId });
+
+      if (result.deletedCount === 0) {
+        throw new Error('Entrada não encontrada');
+      }
+
+      return true;
+    } catch (error) {
+      throw error;
+    }
   }
 
-  // Estatísticas via Mongoose aggregation para ser performático
-  const allEntries = await Entry.find({ userId });
-  const income = allEntries.filter(e => e.type === 'entrada').reduce((s, e) => s + e.amount, 0);
-  const expenses = allEntries.filter(e => e.type === 'gasto').reduce((s, e) => s + e.amount, 0);
+  /**
+   * Obter estatísticas
+   */
+  async getStats(userId) {
+    try {
+      const entries = await Entry.find({ userId });
 
-  // Contagem e paginação
-  const total = await Entry.countDocuments(query);
-  const limit = Math.min(filters.limit || 100, 500);
-  const offset = filters.offset || 0;
+      const totalIncome = entries
+        .filter(e => e.type === 'income')
+        .reduce((sum, e) => sum + e.amount, 0);
 
-  const paginated = await Entry.find(query)
-    .sort({ createdAt: -1 })
-    .skip(offset)
-    .limit(limit);
+      const totalExpenses = entries
+        .filter(e => e.type === 'expense')
+        .reduce((sum, e) => sum + e.amount, 0);
 
-  return {
-    total,
-    income: Math.round(income * 100) / 100,
-    expenses: Math.round(expenses * 100) / 100,
-    balance: Math.round((income - expenses) * 100) / 100,
-    data: paginated.map(e => e.toJSON()),
-  };
-};
+      const balance = totalIncome - totalExpenses;
 
-exports.getById = async (id, userId) => {
-  const entry = await Entry.findOne({ _id: id, userId });
-  return entry ? entry.toJSON() : null;
-};
+      return {
+        balance,
+        totalIncome,
+        totalExpenses,
+        totalEntries: entries.length
+      };
+    } catch (error) {
+      throw error;
+    }
+  }
 
-exports.create = async (userId, data) => {
-  const newEntry = new Entry({
-    userId,
-    type: data.type,
-    amount: Math.round(data.amount * 100) / 100,
-    description: data.description,
-    ...(data.cardBrand ? { cardBrand: data.cardBrand } : {}),
-    ...(data.category ? { category: data.category } : {}),
-  });
+  /**
+   * Criar dados de demonstração (seed)
+   */
+  async seedData(userId) {
+    try {
+      // Limpar entradas existentes do usuário
+      await Entry.deleteMany({ userId });
 
-  await newEntry.save();
-  return newEntry.toJSON();
-};
+      const seedEntries = [
+        {
+          userId,
+          description: 'Salário',
+          amount: 5000,
+          type: 'income',
+          date: new Date('2024-01-05')
+        },
+        {
+          userId,
+          description: 'Freelance',
+          amount: 1500,
+          type: 'income',
+          date: new Date('2024-01-15')
+        },
+        {
+          userId,
+          description: 'Aluguel',
+          amount: 1200,
+          type: 'expense',
+          cardBrand: 'visa',
+          date: new Date('2024-01-10')
+        },
+        {
+          userId,
+          description: 'Supermercado',
+          amount: 450,
+          type: 'expense',
+          cardBrand: 'mastercard',
+          date: new Date('2024-01-12')
+        },
+        {
+          userId,
+          description: 'Internet',
+          amount: 99.90,
+          type: 'expense',
+          cardBrand: 'elo',
+          date: new Date('2024-01-08')
+        },
+        {
+          userId,
+          description: 'Academia',
+          amount: 120,
+          type: 'expense',
+          cardBrand: 'visa',
+          date: new Date('2024-01-07')
+        }
+      ];
 
-exports.update = async (id, userId, updates) => {
-  const entry = await Entry.findOne({ _id: id, userId });
-  if (!entry) return null;
+      await Entry.insertMany(seedEntries);
 
-  if (updates.type) entry.type = updates.type;
-  if (updates.amount !== undefined) entry.amount = Math.round(Number(updates.amount) * 100) / 100;
-  if (updates.description) entry.description = updates.description.trim();
-  if (updates.cardBrand !== undefined) entry.cardBrand = updates.cardBrand || undefined;
-  if (updates.category !== undefined) entry.category = updates.category || undefined;
-  entry.updatedAt = new Date();
+      return {
+        message: 'Dados de demonstração criados com sucesso',
+        count: seedEntries.length
+      };
+    } catch (error) {
+      throw error;
+    }
+  }
 
-  await entry.save();
-  return entry.toJSON();
-};
+  /**
+   * Deletar todas as entradas do usuário
+   */
+  async deleteAllEntries(userId) {
+    try {
+      const result = await Entry.deleteMany({ userId });
 
-exports.deleteById = async (id, userId) => {
-  const result = await Entry.findOneAndDelete({ _id: id, userId });
-  return !!result;
-};
+      return {
+        message: 'Todas as entradas foram deletadas',
+        count: result.deletedCount
+      };
+    } catch (error) {
+      throw error;
+    }
+  }
+}
 
-exports.deleteAll = async (userId) => {
-  const result = await Entry.deleteMany({ userId });
-  return result.deletedCount;
-};
-
-exports.seed = async (userId) => {
-  const now = Date.now();
-  const demo = [
-    {
-      userId, createdAt: new Date(now - 86400000 * 5),
-      type: 'entrada', amount: 5200.00, description: 'Salário Mensal',
-    },
-    {
-      userId, createdAt: new Date(now - 86400000 * 4),
-      type: 'gasto', amount: 350.00, description: 'Supermercado', cardBrand: 'Mastercard',
-    },
-    {
-      userId, createdAt: new Date(now - 86400000 * 3),
-      type: 'gasto', amount: 89.90, description: 'Gasolina', cardBrand: 'Visa',
-    },
-    {
-      userId, createdAt: new Date(now - 86400000 * 2),
-      type: 'entrada', amount: 800.00, description: 'Freelance Design',
-    },
-    {
-      userId, createdAt: new Date(now - 86400000),
-      type: 'gasto', amount: 55.00, description: 'Uber / 99', cardBrand: 'Elo',
-    },
-    {
-      userId, createdAt: new Date(now - 3600000 * 6),
-      type: 'gasto', amount: 29.90, description: 'Netflix', cardBrand: 'Visa',
-    },
-    {
-      userId, createdAt: new Date(now - 3600000 * 2),
-      type: 'gasto', amount: 42.50, description: 'Almoço Restaurante', cardBrand: 'Mastercard',
-    },
-    {
-      userId, createdAt: new Date(now - 1800000),
-      type: 'entrada', amount: 150.00, description: 'Pix Recebido',
-    },
-  ];
-
-  await Entry.insertMany(demo);
-  return demo.length;
-};
+module.exports = new EntriesService();

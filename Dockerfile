@@ -5,8 +5,8 @@
 
 FROM node:20-alpine
 
-LABEL maintainer="CashFlow Team"
-LABEL description="CashFlow API - Sistema de Controle Financeiro Profissional"
+LABEL maintainer="FINEXA Team"
+LABEL description="FINEXA API - Sistema de Controle Financeiro Profissional"
 
 WORKDIR /app
 

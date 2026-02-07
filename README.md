@@ -1,7 +1,4 @@
-# 💎 CASHFLOW API v2.0
-
-**Criado a partir da API do Finexa**
-Essa api é uma versão melhorada do meu antigo projeto Finexa
+# 💰 Cashflow API v2.0
 
 **Sistema Profissional de Controle Financeiro**  
 API REST com arquitetura MVC, autenticação JWT e persistência de dados.
@@ -13,7 +10,9 @@ API REST com arquitetura MVC, autenticação JWT e persistência de dados.
 ```
 api/
 ├── src/
-│   ├── server.js                 # Servidor principal
+│   ├── server.js                 # Servidor principal Express
+│   ├── config/
+│   │   └── database.js          # Configuração MongoDB
 │   ├── routes/                   # Definição de rotas
 │   │   ├── auth.routes.js       # Rotas de autenticação
 │   │   ├── entries.routes.js    # Rotas de lançamentos
@@ -26,19 +25,17 @@ api/
 │   │   ├── auth.service.js
 │   │   ├── entries.service.js
 │   │   └── user.service.js
-│   ├── models/                   # Modelos (acesso a dados)
-│   │   ├── user.model.js
-│   │   └── entry.model.js
+│   ├── models/                   # Schemas Mongoose (NoSQL)
+│   │   ├── User.model.js        # Schema de usuários
+│   │   └── Entry.model.js       # Schema de lançamentos
 │   ├── middlewares/              # Middlewares
-│   │   └── auth.middleware.js
+│   │   └── auth.middleware.js   # Verificação JWT
 │   └── validators/               # Validadores
 │       └── entry.validator.js
-├── data/                         # Dados persistidos (criado automaticamente)
-│   ├── users.json
-│   └── entries.json
 ├── package.json
 ├── Dockerfile
-├── docker-compose.yml
+├── docker-compose.yml            # API + MongoDB
+├── .env.example                  # Template variáveis
 └── README.md
 ```
 
@@ -48,29 +45,47 @@ api/
 
 ### Desenvolvimento Local
 
+**Pré-requisitos:**
+- Node.js 18+
+- MongoDB rodando localmente (porta 27017)
+
 ```bash
 cd api
 npm install
+
+# Configure as variáveis de ambiente
+cp .env.example .env
+
+# Inicie o servidor
 npm start
 ```
 
 A API estará disponível em: **http://localhost:3000**
 
-### Com Docker
+### Com Docker (Recomendado)
 
 ```bash
 cd api
 docker-compose up --build -d
 ```
 
+Isso vai subir **2 containers**:
+- `cashflow-mongodb`: Banco de dados NoSQL
+- `cashflow-api`: Servidor Node.js
+
 **Ver logs:**
 ```bash
-docker-compose logs -f
+docker-compose logs -f api
 ```
 
 **Parar:**
 ```bash
 docker-compose down
+```
+
+**Limpar volumes (apaga dados):**
+```bash
+docker-compose down -v
 ```
 
 ---
@@ -210,9 +225,10 @@ Crie um arquivo `.env` baseado no `.env.example`:
 
 ```env
 PORT=3000
-JWT_SECRET=sua-chave-super-secreta-mude-isso
-JWT_EXPIRES=7d
 NODE_ENV=production
+MONGODB_URI=mongodb://localhost:27017/cashflow
+JWT_SECRET=sua-chave-super-secreta-mude-isso
+JWT_EXPIRES_IN=7d
 ```
 
 ---
@@ -220,15 +236,15 @@ NODE_ENV=production
 ## 🧑‍💻 Desenvolvido com
 
 - **Node.js** + **Express**
-- **MongoDB** + **Mongoose** (NoSQL)
+- **MongoDB** + **Mongoose** (NoSQL Database)
 - **JWT** para autenticação
-- **Bcrypt** para criptografia
-- **Helmet** para segurança
-- **Morgan** para logs
+- **Bcrypt** para criptografia de senhas
+- **Helmet** para segurança HTTP
+- **Morgan** para logs de requisições
 - **Arquitetura MVC** profissional
 
 ---
 
-## Desenvolvedor
+## 📄 Licença
 
-- 🧑‍💻 **Taylor Reis**
+MIT License - Cashflow © 2024

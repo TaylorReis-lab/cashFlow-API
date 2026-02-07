@@ -1,71 +1,87 @@
-// ============================================================
-//  FINEXA API — Service de Autenticação
-// ============================================================
-
-const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const User = require('../models/user.model');
+const User = require('../models/User.model');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'finexa-api-secret-key-2024';
-const JWT_EXPIRES = process.env.JWT_EXPIRES || '7d';
+const JWT_SECRET = process.env.JWT_SECRET || 'finexa-secret-key-change-in-production';
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
 
-exports.login = async (username, password) => {
-  // Encontrar usuário no MongoDB
-  // Precisamos pegar o password que é oculto por padrão no toJSON,
-  // mas aqui estamos operando direto no doc do mongoose
-  const user = await User.findOne({ username });
+class AuthService {
+  /**
+   * Registrar novo usuário
+   */
+  async register(username, password) {
+    try {
+      // Verificar se usuário já existe
+      const existingUser = await User.findOne({ username });
+      if (existingUser) {
+        throw new Error('Usuário já existe');
+      }
 
-  if (!user || !bcrypt.compareSync(password, user.password)) {
-    return { success: false, error: 'Usuário ou senha incorretos.' };
+      // Criar novo usuário
+      const user = new User({ username, password });
+      await user.save();
+
+      // Gerar token
+      const token = this.generateToken(user._id, username);
+
+      return {
+        user: user.toJSON(),
+        token
+      };
+    } catch (error) {
+      throw error;
+    }
   }
 
-  const token = jwt.sign(
-    { id: user._id, username: user.username },
-    JWT_SECRET,
-    { expiresIn: JWT_EXPIRES }
-  );
+  /**
+   * Login de usuário
+   */
+  async login(username, password) {
+    try {
+      // Buscar usuário
+      const user = await User.findOne({ username });
+      if (!user) {
+        throw new Error('Credenciais inválidas');
+      }
 
-  return {
-    success: true,
-    token,
-    user: user.toJSON()
-  };
-};
+      // Verificar senha
+      const isMatch = await user.comparePassword(password);
+      if (!isMatch) {
+        throw new Error('Credenciais inválidas');
+      }
 
-exports.register = async (username, password, name) => {
-  const existingUser = await User.findOne({ username });
+      // Gerar token
+      const token = this.generateToken(user._id, username);
 
-  if (existingUser) {
-    return { success: false, error: 'Usuário já existe.' };
+      return {
+        user: user.toJSON(),
+        token
+      };
+    } catch (error) {
+      throw error;
+    }
   }
 
-  const hash = bcrypt.hashSync(password, 10);
-
-  const newUser = new User({
-    username,
-    password: hash,
-    name: name || username,
-  });
-
-  await newUser.save();
-
-  const token = jwt.sign(
-    { id: newUser._id, username: newUser.username },
-    JWT_SECRET,
-    { expiresIn: JWT_EXPIRES }
-  );
-
-  return {
-    success: true,
-    token,
-    user: newUser.toJSON()
-  };
-};
-
-exports.verifyToken = (token) => {
-  try {
-    return jwt.verify(token, JWT_SECRET);
-  } catch {
-    return null;
+  /**
+   * Gerar JWT Token
+   */
+  generateToken(userId, username) {
+    return jwt.sign(
+      { userId, username },
+      JWT_SECRET,
+      { expiresIn: JWT_EXPIRES_IN }
+    );
   }
-};
+
+  /**
+   * Verificar JWT Token
+   */
+  verifyToken(token) {
+    try {
+      return jwt.verify(token, JWT_SECRET);
+    } catch (error) {
+      throw new Error('Token inválido ou expirado');
+    }
+  }
+}
+
+module.exports = new AuthService();
