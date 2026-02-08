@@ -245,6 +245,4 @@ JWT_EXPIRES_IN=7d
 
 ---
 
-## 📄 Licença
-
-MIT License - Cashflow © 2024
+## Desenvolvido por Taylor Reis
